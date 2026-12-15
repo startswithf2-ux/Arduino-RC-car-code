@@ -13,4 +13,9 @@ Upload the "Arduino-code.ino" to your arduino then close your editor
 Edit the "python-code.py" to what COM port your on
 - Step 5:
 Run the "python-code.py" and your done
-*note* IF your not experienced in wiring there is a image of the wiring we used  
+*note* IF your not experienced in wiring there is a image of the wiring we used
+
+Image by "IMyourZestyAhhMomD00de"
+
+![Arduino car](images/screenshot.png)
+
