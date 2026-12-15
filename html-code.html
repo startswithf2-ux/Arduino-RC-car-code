@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arduino Pin Controller</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --active: #22c55e;
+    --danger: #ef4444;
+    --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; user-select: none; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    display: flex; align-items: center; justify-content: center; height: 100vh;
+  }
+  .panel {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 28px; width: 460px; box-shadow: 0 20px 40px rgba(0, 0, 0, .4);
+  }
+  .hdr {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+  }
+  .hdr-right { display: flex; align-items: center; gap: 8px; }
+  .badge {
+    font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 99px;
+    background: rgba(239, 68, 68, .15); color: var(--danger);
+  }
+  .badge.ok { background: rgba(34, 197, 94, .15); color: var(--active); }
+  .badge.wait { background: rgba(245, 158, 11, .15); color: var(--warn); }
+  .bar { display: flex; gap: 8px; margin-bottom: 10px; }
+  button {
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px; cursor: pointer; font-weight: 600;
+  }
+  button.c { flex: 1; background: var(--accent); color: #0f172a; font-weight: 700; border: none; }
+  button.c.disc { background: rgba(239, 68, 68, .15); color: var(--danger); border: 1px solid rgba(239, 68, 68, .3); }
+  button.fs { padding: 5px 10px; font-size: 12px; }
+  .err { font-size: 12px; color: var(--danger); min-height: 18px; margin-bottom: 12px; text-align: center; }
+  .inds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+  .ind {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px; text-align: center; transition: 0.1s;
+  }
+  .ind.on { border-color: var(--active); color: var(--active); }
+  .grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+    max-width: 300px; margin: 0 auto 16px auto;
+  }
+  .k {
+    background: var(--bg); border: 2px solid var(--border); border-radius: 12px;
+    height: 78px; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; cursor: pointer; transition: 0.08s;
+  }
+  .k.w { grid-column: 2; }
+  .k.a { grid-column: 1; grid-row: 2; }
+  .k.d { grid-column: 3; grid-row: 2; }
+  .k.go { background: rgba(56, 189, 248, .15); border-color: var(--accent); transform: scale(0.97); }
+  .hint { text-align: center; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<div class="panel">
+  <div class="hdr">
+    <b>Arduino Pin Controller</b>
+    <div class="hdr-right">
+      <span id="st" class="badge">Disconnected</span>
+      <button class="fs" onclick="toggleFS()" title="Toggle Fullscreen">&#x26F6;</button>
+    </div>
+  </div>
+
+  <div class="bar">
+    <button id="conBtn" class="c" onclick="toggleConnect()">Select &amp; Connect Arduino</button>
+  </div>
+  <div id="err" class="err"></div>
+
+  <div class="inds">
+    <div id="i10" class="ind">PIN 10: <b id="s10">OFF (HIGH)</b></div>
+    <div id="i9" class="ind">PIN 9: <b id="s9">OFF (LOW)</b></div>
+  </div>
+
+  <div class="grid">
+    <div id="bw" class="k w" data-k="w"><b>W</b><small>BOTH</small></div>
+    <div id="ba" class="k a" data-k="a"><b>A</b><small>PIN 10</small></div>
+    <div id="bd" class="k d" data-k="d"><b>D</b><small>PIN 9</small></div>
+  </div>
+
+  <div class="hint">Hold <b>W</b>, <b>A</b>, or <b>D</b> &bull; Click <b>&#x26F6;</b> for Fullscreen</div>
+</div>
+
+<script>
+  let port = null, writer = null, ready = false;
+  let p9 = false, p10 = false;
+  const held = new Set();
+  const encoder = new TextEncoder();
+
+  function setSt(cls, text, error = "") {
+    const badge = document.getElementById("st");
+    badge.className = "badge " + cls;
+    badge.textContent = text;
+    document.getElementById("err").textContent = error;
+  }
+
+  function toggleFS() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  }
+
+  async function toggleConnect() {
+    if (port) {
+      await disconnect();
+      return;
+    }
+    if (!("serial" in navigator)) {
+      setSt("", "Unsupported", "Use Chrome, Edge, or Opera for Web Serial.");
+      return;
+    }
+    try {
+      port = await navigator.serial.requestPort();
+      setSt("wait", "Connecting...");
+      await port.open({ baudRate: 9600 });
+      writer = port.writable.getWriter();
+
+      const btn = document.getElementById("conBtn");
+      btn.textContent = "Disconnect";
+      btn.classList.add("disc");
+
+      // Wait 2s for Arduino auto-reset after serial open
+      setTimeout(() => {
+        if (port) {
+          ready = true;
+          setSt("ok", "Connected");
+        }
+      }, 2000);
+    } catch (e) {
+      port = null;
+      setSt("", "Disconnected", e.name === "NotFoundError" ? "" : e.message);
+    }
+  }
+
+  async function disconnect() {
+    ready = false;
+    held.clear();
+    updateUI();
+    try {
+      if (writer) {
+        await writer.write(encoder.encode("ad"));
+        writer.releaseLock();
+      }
+      if (port) await port.close();
+    } catch (_) {}
+    writer = null;
+    port = null;
+    p9 = p10 = false;
+
+    const btn = document.getElementById("conBtn");
+    btn.textContent = "Select & Connect Arduino";
+    btn.classList.remove("disc");
+    setSt("", "Disconnected");
+  }
+
+  function updateUI() {
+    const next9 = held.has("d") || held.has("w");
+    const next10 = held.has("a") || held.has("w");
+
+    ["w", "a", "d"].forEach(k => document.getElementById("b" + k).classList.toggle("go", held.has(k)));
+    document.getElementById("i9").classList.toggle("on", next9);
+    document.getElementById("s9").textContent = next9 ? "ON (HIGH)" : "OFF (LOW)";
+    document.getElementById("i10").classList.toggle("on", next10);
+    document.getElementById("s10").textContent = next10 ? "ON (LOW)" : "OFF (HIGH)";
+
+    sendPins(next9, next10);
+  }
+
+  async function sendPins(next9, next10) {
+    if (!writer || !ready) return;
+    let cmd = "";
+    if (next9 !== p9) { p9 = next9; cmd += p9 ? "D" : "d"; }
+    if (next10 !== p10) { p10 = next10; cmd += p10 ? "A" : "a"; }
+    if (cmd) {
+      try { await writer.write(encoder.encode(cmd)); }
+      catch (e) { disconnect(); setSt("", "Disconnected", "Connection lost."); }
+    }
+  }
+
+  function dn(k) { if (["w", "a", "d"].includes(k) && !held.has(k)) { held.add(k); updateUI(); } }
+  function up(k) { if (held.has(k)) { held.delete(k); updateUI(); } }
+
+  window.addEventListener("keydown", e => { if (!e.repeat) dn(e.key.toLowerCase()); });
+  window.addEventListener("keyup", e => up(e.key.toLowerCase()));
+  window.addEventListener("blur", () => { held.clear(); updateUI(); });
+  window.addEventListener("beforeunload", () => disconnect());
+
+  document.querySelectorAll(".k").forEach(el => {
+    const k = el.dataset.k;
+    el.addEventListener("pointerdown", e => { e.preventDefault(); dn(k); });
+    el.addEventListener("pointerup", () => up(k));
+    el.addEventListener("pointerleave", () => up(k));
+  });
+</script>
+</body>
+</html>
