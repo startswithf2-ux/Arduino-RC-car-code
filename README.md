@@ -1,21 +1,23 @@
-## Arduino RC car.
-You may need to update the python code for what ever com your Arduino is on.
+# Arduino RC Car
 
-## Use A to activate pin 10 and key D to activate pin 9 and Key W to activate pin 10 and 9.
+A keyboard-controlled Arduino RC car driven via Python serial communication. 
 
-- Step 1:
-Wire pin 10 to your motor on the left
-- Step 2:
-Wire pin 9 to your motor on the right
-- Step 3:
-Upload the "Arduino-code.ino" to your arduino then close your editor
-- Step 4:
-Edit the "python-code.py" to what COM port your on
-- Step 5:
-Run the "python-code.py" and your done
-*note* IF your not experienced in wiring there is a image of the wiring we used
+> **Note:** You will need to update the Python script to match the COM port your Arduino is connected to.
 
-Image by "IMyourZestyAhhMomD00de"
+## Controls
+* **W:** Activate pins 9 and 10 (Drive forward)
+* **A:** Activate pin 10 (Turn right / left motor)
+* **D:** Activate pin 9 (Turn left / right motor)
+
+## Setup & Wiring
+
+1. **Wire the left motor** to digital **pin 10**.
+2. **Wire the right motor** to digital **pin 9**.
+3. **Upload the firmware:** Open `Arduino-code.ino` in the Arduino IDE, upload it to your board, and close the editor (so the COM port isn't busy).
+4. **Configure the port:** Open `python-code.py` and change the COM port to match your Arduino.
+5. **Run the controller:** Execute `python-code.py` and use W, A, and D to drive.
+
+### Wiring Diagram
+*If you aren't experienced with wiring, use the diagram below as a reference (Image by IMyourZestyAhhMomD00de):*
 
 ![Arduino car](images/screenshot.png)
-
