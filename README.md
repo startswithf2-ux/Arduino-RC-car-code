@@ -16,6 +16,7 @@ A keyboard-controlled Arduino RC car driven via Python serial communication.
 3. **Upload the firmware:** Open `arduino-code.ino` in the Arduino IDE, upload it to your board, and close the editor (so the COM port isn't busy).
 4. **Configure the port:** Open `python-code.py` and change `SERIAL_PORT = 'COM5'` on line 5 to match your Arduino's COM port.
 5. **Run the controller:** Execute `python-code.py` and use W, A, and D to drive.
+> **Note:** You may alternatively use https://ohio-pink-psi.vercel.app/. 
 
 ### Wiring Diagram
 *If you aren't experienced with wiring, use the diagram below as a reference (Image by IMyourZestyAhhMomD00de):*
