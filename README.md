@@ -20,4 +20,4 @@ A keyboard-controlled Arduino RC car driven via Python serial communication.
 ### Wiring Diagram
 *If you aren't experienced with wiring, use the diagram below as a reference (Image by IMyourZestyAhhMomD00de):*
 
-![Arduino car](images/screenshot.png)
+![Arduino car](screenshot.png)
